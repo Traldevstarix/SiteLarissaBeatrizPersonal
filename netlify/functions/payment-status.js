@@ -1,20 +1,30 @@
 // netlify/functions/payment-status.js
-// GET /api/payment-status/:id
-
-const { MercadoPagoConfig, Payment } = require('mercadopago')
-
 exports.handler = async (event) => {
   const paymentId = event.path.split('/').pop()
-  try {
-    const client = new MercadoPagoConfig({ accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN })
-    const paymentApi = new Payment(client)
-    const payment = await paymentApi.get({ id: paymentId })
+
+  if (!paymentId || paymentId.startsWith('demo_')) {
     return {
       statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: payment.status })
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ status: 'pending' })
+    }
+  }
+
+  try {
+    const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+      headers: { 'Authorization': `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` }
+    })
+    const data = await mpRes.json()
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ status: data.status })
     }
   } catch (error) {
-    return { statusCode: 500, body: JSON.stringify({ error: error.message }) }
+    return {
+      statusCode: 500,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ error: error.message })
+    }
   }
 }
